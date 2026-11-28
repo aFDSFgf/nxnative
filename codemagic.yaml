@@ -1,0 +1,34 @@
+workflows:
+  nxnative:
+    name: nxnative
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: 27.2
+      vars:
+        GAME_URL: Encrypted(PASTE_YOUR_GAME_LINK_HERE)
+        PROD_KEYS_B64: Encrypted(PASTE_YOUR_BASE64_KEYS_HERE)
+    scripts:
+      - name: Metal toolchain
+        script: |
+          xcodebuild -downloadComponent MetalToolchain
+          xcodebuild -downloadPlatform iOS
+      - name: Clone nxnative
+        script: |
+          git clone https://github.com/seedds/nxnative.git
+      - name: Install tools
+        script: |
+          brew install xcodegen zstd glslang
+          python3 -m pip install --break-system-packages lz4 "capstone>=5,<6" fonttools nsz zbic "backports.zstd; python_version < '3.14'"
+      - name: Fetch game and keys
+        script: |
+          mkdir -p ~/game ~/keys
+          curl -L "$GAME_URL" -o ~/game/game.zip
+          unzip -q ~/game/game.zip -d ~/game
+          echo "$PROD_KEYS_B64" | base64 -d > ~/keys/prod.keys
+      - name: Build IPA
+        script: |
+          cd nxnative
+          python3 scripts/build_ipa_from_nsp.py ~/game -k ~/keys/prod.keys
+    artifacts:
+      - "**/*.ipa"
